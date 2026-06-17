@@ -1,0 +1,9 @@
+[project]
+name = "wx-channels-skill"
+version = "0.1.0"
+description = "Claude skill and CLI for downloading WeChat Channels videos from sph share links."
+requires-python = ">=3.10"
+license = "MIT"
+
+[project.scripts]
+wx-channels-download = "scripts.wx_channels_download:main"

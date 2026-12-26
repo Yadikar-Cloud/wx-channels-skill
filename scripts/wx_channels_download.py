@@ -14,7 +14,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-DEFAULT_PARSER = "https://sph.litao.workers.dev/api/fetch_video_profile"
+#DEFAULT_PARSER = "https://sph.litao.workers.dev/api/fetch_video_profile"
+DEFAULT_PARSER = "https://v.mtotech.com/api/resolve"
 SPH_URL_RE = re.compile(r"^https://weixin\.qq\.com/sph/[A-Za-z0-9]+$")
 UNSAFE_FILENAME_RE = re.compile(r"[\\/:*?\"<>|\s]+")
 
@@ -73,25 +74,35 @@ def fetch_profile(parser_url: str, share_url: str) -> dict[str, Any]:
     return data
 
 
-def select_video(profile: dict[str, Any], quality: str) -> dict[str, Any]:
-    feed_info = profile.get("data", {}).get("feedInfo")
-    if not isinstance(feed_info, dict):
-        raise RuntimeError("Parser response is missing data.feedInfo")
-    author_info = profile.get("data", {}).get("authorInfo") or {}
 
-    codec_key = "h265VideoInfo" if quality == "h265" else "h264VideoInfo"
-    codec_info = feed_info.get(codec_key) or {}
-    video_url = codec_info.get("videoUrl") or feed_info.get("videoUrl")
+def select_video(profile: dict[str, Any], quality: str) -> dict[str, Any]:
+    data = profile.get("data", {})
+
+    if not isinstance(data, dict):
+        raise RuntimeError("Parser response is missing data")
+
+    if profile.get("ok") is False:
+        raise RuntimeError(f"Parser error: {profile}")
+
+    video_url = (
+        data.get("h265_url") if quality == "h265"
+        else data.get("h264_url")
+    )
+
     if not video_url:
-        raise RuntimeError("Parser response does not contain a downloadable video URL")
+        raise RuntimeError(f"No {quality} video URL found")
 
     return {
         "url": video_url,
         "quality": quality,
-        "description": feed_info.get("description") or "",
-        "author": author_info.get("nickname") or "",
-        "createTime": feed_info.get("createtime") or 0,
+        "description": data.get("description", ""),
+        "author": data.get("author", ""),
+        "createTime": data.get("created_at", 0),
+        "coverUrl": data.get("cover_url", ""),
+        "stats": data.get("stats", {}),
+        "mediaType": data.get("media_type"),
     }
+
 
 
 def sanitize_filename(value: str) -> str:
